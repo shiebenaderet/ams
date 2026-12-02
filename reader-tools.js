@@ -159,7 +159,10 @@
   };
 
   /* ------------------------------------------------------------ sentences */
-  var BLOCKS = 'h2,h3,p,li';
+  /* A page whose text is not plain paragraphs (the Checks and Balances Simulator
+     reads its answer buttons and cards too) can name its own blocks. */
+  var BLOCKS = window.READER_BLOCKS || 'h2,h3,p,li';
+  var SKIP_HIDDEN = !!window.READER_SKIP_HIDDEN;
 
   /* Every readable block inside the data-listen containers, in page order, each
      split into sentences with character offsets into its text. */
@@ -173,6 +176,7 @@
         /* .colonies is the list under a region's name, which every level's first
            sentence then says again -- heard twice in a row, it sounds like a stutter. */
         if (el.closest('.up, .colonies, .vpop-bubble, [data-no-listen]')) continue;
+        if (SKIP_HIDDEN && !el.getClientRects().length) continue;
         var text = el.textContent;
         if (!text.replace(/\s/g, '')) continue;
         var skip = foreignSpans(el);
@@ -572,5 +576,8 @@
   else build();
 
   /* For tests and the console. */
-  window.READER_TOOLS = { split: split, collect: collect };
+  /* reset: for a page that swaps its text in place. Stops the reading and forgets
+     the sentence list, so the next Listen reads what is on screen now. */
+  window.READER_TOOLS = { split: split, collect: collect,
+    reset: function () { if (player) stop(); items = []; idx = 0; } };
 })();
