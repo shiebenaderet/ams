@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An interactive simulator for Unit 3: why power is split into three branches and how each branch checks the others.">
+<title>Checks and Balances Simulator</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@700&family=Outfit:wght@400;600&display=swap">
+<style>
+/* Layout: a picture on the left (scale, pie, or branch map), the student's task on the right; stacks on narrow screens.
+   Single light look on purpose, to match mrbsocialstudies.org (navy, gold, cream; Fraunces + Outfit). */
+:root{
+  --bg:#F5F0E8; --card:#FEFCF8; --ink:#1A1A1A; --muted:#5C564E; --line:#D6CFC3; --tint:#ECE5D8;
+  --navy:#1B2D45; --gold:#D4A853;
+  --leg:#2A5A9A; --exe:#B4521F; --jud:#3F6B3A;
+  --good:#2C6332; --good-bg:#E3EFE0; --bad:#A3261E; --bad-bg:#F7E4E0; --mid:#8A6508; --mid-bg:#F6ECCF;
+  --serif:'Fraunces',Georgia,'Times New Roman',serif;
+  --sans:'Outfit','Segoe UI',Roboto,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:18px;line-height:1.5}
+h1,h2,h3{font-family:var(--serif);color:var(--navy);margin:0;text-wrap:balance}
+h1{font-size:1.45rem} h2{font-size:1.35rem} h3{font-size:1.05rem}
+p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+.bar{background:var(--navy);color:#fff;border-bottom:2px solid var(--gold)}
+.bar div{max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between;
+  padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.bar a{font-family:var(--serif);font-weight:700;text-decoration:none;color:#fff}
+.bar a:hover{color:var(--gold)}
+.bar span{font-size:.9rem;color:#E6E0D4}
+.wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:16px;padding-block:20px 56px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between}
+.hud{font-size:.95rem;color:var(--muted)}
+.hud b{color:var(--navy);font-size:1.1rem}
+.steps{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
+.steps button{display:flex;align-items:center;gap:6px;padding:5px 12px 5px 5px;border:1.5px solid var(--line);border-radius:999px;background:none;color:var(--muted);font-size:.85rem}
+.steps button i{font-style:normal;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--line);color:var(--ink);font-weight:600;font-size:.8rem}
+.steps button:disabled{cursor:default;opacity:.6}
+.steps button.now{border-color:var(--navy);background:var(--card);color:var(--ink);opacity:1}
+.steps button.now i{background:var(--navy);color:#fff}
+.steps button.done i{background:var(--jud);color:#fff}
+
+.stage{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+@media (min-width:900px){.stage{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}}
+.board,.panel{min-width:0;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.pic{width:100%;height:auto;display:block;max-width:500px;margin:0 auto}
+.cap{font-size:.92rem;color:var(--muted)}
+.count{color:var(--muted);font-size:.95rem}
+.q{font-weight:600}
+.block{display:flex;flex-direction:column;gap:6px}
+
+/* buttons and feedback */
+.opts{display:flex;flex-direction:column;gap:8px}
+.opts.row{flex-direction:row;flex-wrap:wrap}
+.opt{text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:10px 14px;min-height:46px}
+.opts.row .opt{flex:1 1 130px;text-align:center;font-weight:600}
+.opt[data-k="L"]{border-color:var(--leg);color:var(--leg)} .opt[data-k="E"]{border-color:var(--exe);color:var(--exe)} .opt[data-k="J"]{border-color:var(--jud);color:var(--jud)}
+.opt:hover:not(:disabled){background:var(--tint)}
+.opt:disabled{cursor:default}
+.opt.right{border-color:var(--good);background:var(--good-bg);color:var(--good)}
+.opt.wrong{opacity:.45;text-decoration:line-through}
+.fb{padding:10px 14px;border-radius:8px}
+.fb.good{background:var(--good-bg);color:var(--good)}
+.fb.bad{background:var(--bad-bg);color:var(--bad)}
+.fb.mid{background:var(--mid-bg);color:var(--mid)}
+.go{align-self:flex-start;background:var(--navy);color:#fff;border:0;border-radius:8px;padding:12px 22px;font-weight:600;min-height:46px}
+.go:hover:not(:disabled){background:#27405F}
+.go:disabled{opacity:.4;cursor:default}
+.go.alt{background:var(--card);color:var(--navy);border:1.5px solid var(--navy)}
+
+/* part 1 */
+.beam{transform-origin:220px 120px;transition:transform .8s ease}
+.bubble{background:var(--tint);border-radius:14px 14px 14px 2px;padding:12px 16px}
+.bubble.king{background:var(--navy);color:#fff;border-radius:14px 14px 2px 14px;align-self:flex-end}
+.bubble b{display:block;font-size:.85rem;font-weight:600;opacity:.8}
+.jobs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.92rem}
+.job{border:1.5px solid var(--line);border-radius:999px;padding:3px 12px;color:var(--muted)}
+.job.used{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600}
+.mood{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.mood svg{width:210px;max-width:100%;height:auto;flex:none}
+.mood span{font-weight:600}
+
+/* part 2 */
+.seg{display:flex;gap:6px}
+.seg button{flex:1;min-height:52px;border:1.5px solid var(--navy);background:var(--card);border-radius:8px;font-weight:600;font-size:1.2rem;color:var(--navy)}
+.seg button.on{background:var(--navy);color:#fff}
+.seg button.seen:not(.on){background:var(--tint)}
+.meter{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;font-size:.95rem}
+.meter .track{grid-column:1/-1;height:16px;background:var(--tint);border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.meter .fillb{height:100%;border-radius:8px;transition:width .5s ease,background .3s}
+.meter b{font-weight:600}
+.groups{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.95rem}
+.groups li{display:flex;gap:8px;align-items:baseline}
+.sw{flex:none;width:12px;height:12px;border-radius:3px;transform:translateY(1px)}
+
+/* map */
+.node{cursor:default}
+.node.pick{cursor:pointer}
+.node .box{fill:var(--card);stroke-width:2.5}
+.node[data-b="L"] .box{stroke:var(--leg)} .node[data-b="E"] .box{stroke:var(--exe)} .node[data-b="J"] .box{stroke:var(--jud)}
+.node[data-b="L"] .ico{stroke:var(--leg)} .node[data-b="E"] .ico{stroke:var(--exe)} .node[data-b="J"] .ico{stroke:var(--jud)}
+.ico{fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.node text{fill:var(--ink);font-family:var(--sans)}
+.node .nm{font-weight:600;font-size:16px} .node .sub{font-size:12.5px;fill:var(--muted)} .node .jb{font-size:12.5px}
+.node .halo{fill:none;stroke:var(--gold);stroke-width:4;opacity:0}
+.node.acting .halo{opacity:1;animation:pulse 1.2s ease-in-out infinite}
+.node.pick:hover .box{fill:var(--tint)}
+.node.shake{animation:shake .35s}
+.node:focus{outline:none} .node:focus-visible .box{stroke-width:5}
+@keyframes pulse{50%{opacity:.3}}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.arrow{fill:none;stroke-width:3.5;opacity:0;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .8s ease,opacity .2s}
+.arrow.on{opacity:1;stroke-dashoffset:0}
+.arrow.flash{stroke-width:6}
+.arrow[data-c="L"]{stroke:var(--leg)} .arrow[data-c="E"]{stroke:var(--exe)} .arrow[data-c="J"]{stroke:var(--jud)}
+#mL path{fill:var(--leg)} #mE path{fill:var(--exe)} #mJ path{fill:var(--jud)}
+.found ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.92rem}
+.found li{display:flex;gap:8px;align-items:baseline}
+.dot{flex:none;width:10px;height:10px;border-radius:50%}
+.L{background:var(--leg)} .E{background:var(--exe)} .J{background:var(--jud)}
+.none{color:var(--muted)}
+
+/* sort */
+.bigcard{background:var(--navy);color:#fff;border-radius:10px;padding:20px;font-size:1.25rem;font-weight:600;text-align:center;min-height:96px;display:grid;place-items:center;text-wrap:balance}
+.bins{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.bin{min-width:0;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px;border:1.5px solid var(--line)}
+.bin h3{font-family:var(--sans);font-size:.95rem}
+.bin[data-b="L"]{border-top:5px solid var(--leg)} .bin[data-b="E"]{border-top:5px solid var(--exe)} .bin[data-b="J"]{border-top:5px solid var(--jud)}
+.pc{font-size:.88rem;line-height:1.3;text-align:left;background:var(--bg);border:1.5px solid var(--line);border-radius:6px;padding:6px 8px;width:100%}
+button.pc:hover:not(:disabled){border-color:var(--navy);background:var(--tint)}
+.pc.is{background:var(--mid-bg);border-color:var(--gold);font-weight:600;opacity:1}
+.pc.not{opacity:.5}
+.pc small{display:block;font-weight:400;color:var(--muted)}
+
+/* trace */
+.track2{display:flex;gap:0;align-items:flex-start;list-style:none;margin:0;padding:0}
+.track2 li{flex:1;min-width:0;text-align:center;font-size:.8rem;color:var(--muted);position:relative;padding-top:26px}
+.track2 li::before{content:"";position:absolute;top:8px;left:0;right:0;height:3px;background:var(--line)}
+.track2 li::after{content:"";position:absolute;top:0;left:50%;margin-left:-10px;width:20px;height:20px;border-radius:50%;background:var(--card);border:3px solid var(--line)}
+.track2 li.done::after{background:var(--navy);border-color:var(--navy)}
+.track2 li.now{color:var(--ink);font-weight:600}
+.track2 li.now::after{border-color:var(--gold);background:var(--gold)}
+.story{background:var(--tint);border-radius:8px;padding:12px 16px}
+.story b{color:var(--navy)}
+
+/* define */
+.frame{font-size:1.15rem;line-height:2.3;background:var(--tint);border-radius:8px;padding:12px 16px}
+.blank{display:inline-block;min-width:110px;border:0;border-bottom:3px solid var(--navy);background:var(--card);border-radius:6px 6px 0 0;padding:0 10px;line-height:1.7;font-weight:600;text-align:center}
+.blank.lock{border-color:var(--good);color:var(--good);background:var(--good-bg)}
+.bank{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--card);border:1.5px solid var(--navy);border-radius:999px;padding:8px 16px;font-weight:600;min-height:44px}
+.chip:disabled{opacity:.3;cursor:default}
+label{font-weight:600;display:block;margin-bottom:4px}
+textarea{width:100%;font:inherit;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;min-height:92px;resize:vertical}
+.hint{color:var(--muted);font-size:.9rem}
+.copyout{white-space:pre-wrap;border:1.5px dashed var(--line);border-radius:8px;padding:10px 12px;user-select:all}
+.year{display:inline-block;background:var(--gold);color:var(--navy);font-weight:600;border-radius:6px;padding:1px 10px;font-size:.9rem}
+.lockbox{border:2px dashed var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.status{font-weight:600;color:var(--navy)}
+.tabs{display:none;gap:6px}
+.tabs button{flex:1;min-height:44px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);font-weight:600;font-size:.9rem}
+.tabs button[data-k="L"].on{background:var(--leg);border-color:var(--leg);color:#fff}
+.tabs button[data-k="E"].on{background:var(--exe);border-color:var(--exe);color:#fff}
+.tabs button[data-k="J"].on{background:var(--jud);border-color:var(--jud);color:#fff}
+.inl{display:flex;flex-direction:column;gap:6px;padding:2px 0 8px}
+.blank.cur{outline:3px solid var(--gold);outline-offset:1px}
+.note{position:relative;background:#fff repeating-linear-gradient(#fff 0 31px,#C9D6E8 31px 32px);border:1.5px solid var(--line);border-radius:6px;padding:0 14px 16px 46px;font-size:1rem}
+.note::before{content:"";position:absolute;left:34px;top:0;bottom:0;width:1.5px;background:#E3A6A0}
+.note h3{font-family:var(--sans);font-size:1.1rem;line-height:32px;padding-top:32px}
+.note p{line-height:32px}
+.note svg{display:block;width:100%;max-width:440px;height:auto;margin:16px auto;background:#fff}
+.todo{background:var(--mid-bg);border-radius:8px;padding:14px 16px;font-weight:600;font-size:1.1rem}
+.rowb{display:flex;flex-wrap:wrap;gap:8px}
+.reset{background:none;border:0;padding:4px 6px;text-decoration:underline;color:var(--muted);font-size:.9rem}
+@media (min-width:900px){.board.mapmode{position:sticky;top:12px}}
+@media (max-width:899px){
+  .board.mapmode,.board.king{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;padding:10px;gap:6px;box-shadow:0 4px 12px rgba(0,0,0,.14)}
+  .board.king .pic{height:128px}
+  .board.king .cap,.board.king .hold2{display:none}
+  .board.king .mood svg{width:130px}
+  .board.king .jobs{font-size:.82rem}
+  .note{padding-left:34px;padding-right:8px}
+  .note::before{left:24px}
+  .board.mapmode .cap,.board.mapmode .found{display:none}
+  .tabs{display:flex}
+  .bins.tabbed{display:block}
+  .bins.tabbed .bin{display:none}
+  .bins.tabbed[data-tab="L"] .bin[data-b="L"],.bins.tabbed[data-tab="E"] .bin[data-b="E"],.bins.tabbed[data-tab="J"] .bin[data-b="J"]{display:flex}
+  .bins.static{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .bins.static .pc{display:none}
+  .bins.static h3{font-size:.8rem}
+  .steps button{padding:5px}
+  .steps button span{display:none}
+  .steps button.now{padding-right:12px}
+  .steps button.now span{display:inline}
+  .stage.flip .panel{order:-1}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head>
+<body style="margin:0">
+
+
+<div class="bar"><div>
+  <a href="https://mrbsocialstudies.org/units/building-a-government.html">Mr. B&rsquo;s Social Studies</a>
+  <span>Unit 3: Building a Government</span>
+</div></div>
+<div class="wrap">
+  <header class="top">
+    <h1>Checks and Balances Simulator</h1>
+    <p class="hud"><b id="pts">0</b> points. <span id="goal"></span> <button class="reset" id="reset" type="button">Start Over</button></p>
+  </header>
+  <ol class="steps" id="steps"></ol>
+  <main class="stage">
+    <section class="board" id="board" aria-label="Picture"></section>
+    <section class="panel" id="panel" aria-live="polite"></section>
+  </main>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+const board=$('#board'),panel=$('#panel');
+const STEPS=['One Ruler','Split the Power','Sort the Powers','Find the Checks','Trace a Power','Define It','Real Cases'];
+const UNLOCK=20;
+const BR={
+  L:{name:'Legislative',who:'Congress',job:'Makes Laws',x:142,y:20},
+  E:{name:'Executive',who:'President',job:'Enforces Laws',x:8,y:236},
+  J:{name:'Judicial',who:'Courts',job:'Judges Laws',x:276,y:236}
+};
+const ICON={
+  L:'M4 24h20M6 24v-8h16v8M8 16a6 6 0 0 1 12 0M14 10V5',
+  E:'M3 24h22M5 24V13h18v11M3 13l11-7 11 7M10 24v-7M14 24v-7M18 24v-7',
+  J:'M14 5v19M8 24h12M5 9h18M5 9l-3 7h6zM23 9l-3 7h6z'
+};
+const ARROWS={'E-L':[86,236,176,94],'L-E':[200,94,110,236],'J-L':[354,236,264,94],'L-J':[240,94,330,236],'E-J':[164,262,276,262],'J-E':[276,288,164,288]};
+/* The 18 cards from the 11/23 Power Sort. k: job = own job, soft = arguable, check = limits another branch (to). */
+const CARDS=[
+ {id:'pardon',b:'E',t:'Pardons people convicted of federal crimes',x:'The president can forgive a federal crime.',k:'soft'},
+ {id:'actconst',b:'J',t:'Can declare an action of the president unconstitutional',x:'Courts can stop the president.',k:'check',to:['E'],w:'Courts can stop an action of the President.'},
+ {id:'laws',b:'L',t:'Writes and passes laws',x:'Congress makes the nation’s laws.',k:'job'},
+ {id:'enforce',b:'E',t:'Carries out and enforces the laws',x:'This is the president’s main job.',k:'job'},
+ {id:'approvej',b:'L',t:'Approves the president’s choices for judges',x:'The Senate confirms or rejects them.',k:'check',to:['E'],w:'The Senate can say no to the President’s choice.'},
+ {id:'treaty',b:'E',t:'Makes treaties with other nations',x:'The president makes agreements with other countries.',k:'job'},
+ {id:'meaning',b:'J',t:'Decides what a law means in a real case',x:'This is the main job of the courts.',k:'job'},
+ {id:'war',b:'L',t:'Declares war',x:'Only Congress can officially declare war.',k:'soft'},
+ {id:'veto',b:'E',t:'Vetoes bills passed by Congress',x:'The president says no.',k:'check',to:['L'],w:'A veto stops a bill from Congress.'},
+ {id:'approvet',b:'L',t:'Approves treaties with a two-thirds vote',x:'The Senate must agree to the president’s treaties.',k:'check',to:['E'],w:'The Senate can say no to the President’s treaty.'},
+ {id:'lawconst',b:'J',t:'Decides whether a law follows the Constitution',x:'Courts can strike down a law that does not.',k:'check',to:['L'],w:'Courts can strike down a law that Congress passed.'},
+ {id:'impeach',b:'L',t:'Impeaches and removes officials',x:'The House accuses and the Senate holds the trial.',k:'check',to:['E','J'],w:'Congress can remove a President or a federal judge, so this check points at both.'},
+ {id:'choose',b:'E',t:'Chooses Supreme Court justices',x:'The president picks the judges.',k:'check',to:['J'],w:'The President decides who gets to become a justice.'},
+ {id:'spend',b:'L',t:'Decides how to spend the nation’s money',x:'Congress sets the budget.',k:'soft'},
+ {id:'command',b:'E',t:'Commands the army and navy',x:'The president is Commander in Chief.',k:'job'},
+ {id:'preside',b:'J',t:'Presides over the president’s impeachment trial',x:'The Chief Justice runs the Senate trial.',k:'job'},
+ {id:'override',b:'L',t:'Overrides a veto with a two-thirds vote',x:'Congress can pass a law without the president.',k:'check',to:['E'],w:'An override beats the President’s veto.'},
+ {id:'states',b:'J',t:'Settles disputes between two states',x:'Federal courts handle fights between states.',k:'job'}
+];
+const NCHECK=CARDS.filter(c=>c.k==='check').length;
+
+let S={part:0,max:0,pts:{sort:0,chk:0,tr:0},arrows:[],found:[]},onNode=null;
+try{const d=JSON.parse(localStorage.getItem('cbsim2'));if(d&&d.pts){S.max=d.max||0;S.pts=d.pts}}catch(e){}
+const save=()=>{try{localStorage.setItem('cbsim2',JSON.stringify({max:S.max,pts:S.pts}))}catch(e){}};
+const total=()=>S.pts.sort+S.pts.chk+S.pts.tr;
+const unlocked=()=>total()>=UNLOCK;
+function hud(){
+  $('#pts').textContent=total();
+  $('#goal').textContent=unlocked()?'Real Cases unlocked.':`Real Cases unlock at ${UNLOCK}.`;
+  const ol=$('#steps');ol.innerHTML='';
+  STEPS.forEach((t,i)=>{const li=el('li'),b=el('button',i===S.part?'now':i<S.part||i<S.max?'done':'',`<i>${i+1}</i><span>${t}</span>`);b.type='button';
+    b.disabled=i>S.max||(i===6&&!unlocked());if(i===S.part)b.setAttribute('aria-current','step');
+    b.onclick=()=>go(i);li.append(b);ol.append(li)});
+}
+function go(n){board.className='board';$('.stage').classList.remove('flip');S.part=n;if(n>S.max)S.max=n;save();onNode=null;PARTS[n]();hud();if(booted)$('#steps').scrollIntoView({block:'start'})}
+let booted=false;
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const goBtn=(t,fn,cls)=>{const b=el('button','go'+(cls?' '+cls:''));b.type='button';b.textContent=t;b.onclick=fn;return b};
+function mc(host,q,opts,done){
+  const w=el('div','block');w.append(el('p','q',q));
+  const list=el('div','opts'),fb=el('p','fb');fb.hidden=true;let first=true;
+  opts.forEach(o=>{const b=el('button','opt');b.type='button';b.textContent=o.t;
+    b.onclick=()=>{fb.hidden=false;fb.className='fb '+(o.ok?'good':'bad');fb.textContent=(o.ok?'Yes. ':'Not quite. ')+o.fb;
+      if(o.ok){list.querySelectorAll('button').forEach(x=>x.disabled=true);b.classList.add('right');done&&done(first)}
+      else{first=false;b.disabled=true;b.classList.add('wrong')}};
+    list.append(b)});
+  w.append(list,fb);host.append(w);return w;
+}
+
+/* ---------- faces ---------- */
+const MOOD=['Calm','Annoyed','Angry','Furious'];
+function faces(m){
+  const fill=['#F3DDB0','#F0CB93','#E9A480','#DB6B55'][m];
+  const mouth=['M-7 5Q0 12 7 5','M-6 8H6','M-7 10Q0 4 7 10','M-7 11Q0 2 7 11Z'][m];
+  const brow=m<2?'':`<path d="M-11 ${-9-m}L-3 ${-5}M11 ${-9-m}L3 ${-5}" stroke="#1A1A1A" stroke-width="${m}" fill="none"/>`;
+  let s='<svg viewBox="0 0 210 44" role="img" aria-label="The people look '+MOOD[m].toLowerCase()+'">';
+  for(let i=0;i<5;i++)s+=`<g transform="translate(${22+i*41} 22)"><circle r="19" fill="${fill}" stroke="#1A1A1A" stroke-width="1.5"/><circle cx="-6" cy="-3" r="2.2" fill="#1A1A1A"/><circle cx="6" cy="-3" r="2.2" fill="#1A1A1A"/>${brow}<path d="${mouth}" stroke="#1A1A1A" stroke-width="2" fill="${m===3?'#1A1A1A':'none'}" stroke-linecap="round"/></g>`;
+  return s+'</svg>';
+}
+const moodRow=m=>`<div class="mood">${faces(m)}<span>The people: ${MOOD[m]}</span></div>`;
+
+/* ---------- Part 1: One Ruler ---------- */
+const KING=[
+ {who:'A baker',say:'The king made a new law. Now bread is taxed. Nobody asked us.',ask:'Ask the King to Change the Law',king:'I make the laws. The tax stays.',job:0},
+ {who:'A farmer',say:'Soldiers took my brother to jail for complaining about the tax.',ask:'Ask the King to Let Him Go',king:'My soldiers carry out my orders. He stays in jail.',job:1},
+ {who:'The farmer again',say:'My brother finally got a trial. The judge was the king.',ask:'Ask the King for a Fair Judge',king:'I am the judge. Guilty.',job:2}
+];
+const JOBS=['Makes Laws','Enforces Laws','Judges Laws'];
+function kingScene(step){
+  const ang=[5,12,19,26][step];
+  board.className='board king';
+  board.innerHTML=`<svg class="pic" viewBox="0 0 440 232" role="img" aria-label="A scale tipping toward the king">
+    <path d="M220 214L190 214L220 122L250 214Z" fill="#1B2D45"/><rect x="150" y="212" width="140" height="8" rx="4" fill="#1B2D45"/>
+    <g class="beam" style="transform:rotate(-${ang}deg)">
+      <rect x="60" y="116" width="320" height="8" rx="4" fill="#5C564E"/>
+      <g transform="translate(92 116)"><path d="M-24 0L-24 -30L-12 -16L0 -36L12 -16L24 -30L24 0Z" fill="#D4A853" stroke="#1B2D45" stroke-width="2" stroke-linejoin="round"/>
+        <text y="-44" text-anchor="middle" font-family="Outfit,sans-serif" font-weight="600" font-size="15" fill="#1A1A1A">The King</text></g>
+      <g transform="translate(348 116)" fill="#5C564E"><circle cx="-18" cy="-20" r="8"/><rect x="-26" y="-12" width="16" height="12" rx="4"/><circle cx="0" cy="-24" r="8"/><rect x="-8" y="-16" width="16" height="16" rx="4"/><circle cx="18" cy="-20" r="8"/><rect x="10" y="-12" width="16" height="12" rx="4"/>
+        <text y="-40" text-anchor="middle" font-family="Outfit,sans-serif" font-weight="600" font-size="15" fill="#1A1A1A">The People</text></g>
+    </g></svg>
+    <div class="jobs"><span>The king holds:</span>${JOBS.map((j,i)=>`<span class="job${i<step?' used':''}">${j}</span>`).join('')}</div>
+    <div class="jobs hold2"><span>The people hold:</span><span class="job">Nothing</span></div>
+    ${moodRow(step)}
+    <p class="cap">Each time the king says no, the scale tips further his way.</p>`;
+}
+function part1(){
+  let step=0,asked=false;
+  function draw(){
+    kingScene(step+(asked?1:0));panel.innerHTML='';
+    panel.append(el('h2',null,'Part 1: One Ruler'));
+    if(step<3){
+      const k=KING[step];
+      if(step===0&&!asked)panel.append(el('p',null,'Long ago, one king ruled this town. Three people need his help. You speak for the people.'));
+      panel.append(el('p','count',`Problem ${step+1} of 3`),el('div','bubble',`<b>${k.who} says</b>${k.say}`));
+      if(!asked)panel.append(goBtn(k.ask,()=>{asked=true;draw()}));
+      else{panel.append(el('div','bubble king',`<b>The king says</b>${k.king}`),
+        el('p','fb bad',`The king used his power: ${JOBS[k.job]}. No one could tell him no.`),
+        goBtn(step<2?'Next Problem':'See What Happens',()=>{step++;asked=false;draw()}));}
+    }else{
+      panel.append(el('p',null,'The people are furious. They want to stop the king without a war.'));
+      const next=goBtn('Split the Power',()=>go(1));next.hidden=true;
+      mc(panel,'Who can stop the king?',[
+        {t:'The lawmakers',fb:'The king makes the laws. There are no other lawmakers.'},
+        {t:'The courts',fb:'The king is the judge.'},
+        {t:'The soldiers',fb:'The soldiers take orders from the king.'},
+        {t:'No one. The king holds every power.',ok:1,fb:'One person makes the laws, enforces the laws, and judges the laws. The people have no peaceful way to say no. American colonists said the same thing about King George III in 1776.'}
+      ],()=>{next.hidden=false});
+      panel.append(next);
+    }
+  }
+  draw();
+}
+
+/* ---------- Part 2: Split the Power ---------- */
+const PIECOL=['#2A5A9A','#B4521F','#3F6B3A','#7A5A9A','#8A6508','#2F7C80'];
+const SPLIT={
+ 1:{safe:5,done:100,mood:3,groups:['Makes Laws, Enforces Laws, Judges Laws'],
+    say:'One ruler. Decisions are instant, but no one can say no. This is the king again.'},
+ 2:{safe:40,done:48,mood:2,groups:['Makes Laws, Judges Laws','Enforces Laws'],
+    say:'Two groups. When they disagree, it is one against one. Nothing breaks the tie. And one group still holds two of the three jobs.'},
+ 3:{safe:78,done:68,mood:0,groups:['Makes Laws','Enforces Laws','Judges Laws'],
+    say:'Three groups. Each job has its own group. If one group grabs for more, the other two can team up and stop it. Decisions take time, but they get made.'},
+ 4:{safe:82,done:40,mood:1,groups:['Makes Laws (shared)','Makes Laws (shared)','Enforces Laws','Judges Laws'],
+    say:'Four groups. Ties are back: two against two. Two groups now share one job and argue over who is in charge of it.'},
+ 5:{safe:86,done:24,mood:2,groups:['Makes Laws (shared)','Makes Laws (shared)','Enforces Laws (shared)','Enforces Laws (shared)','Judges Laws'],
+    say:'Five groups. It is very hard for anyone to take over. It is also very hard to decide anything. Problems wait.'},
+ 6:{safe:90,done:10,mood:3,groups:['Makes Laws (shared)','Makes Laws (shared)','Enforces Laws (shared)','Enforces Laws (shared)','Judges Laws (shared)','Judges Laws (shared)'],
+    say:'Six groups. Almost nothing gets decided. The baker is still waiting for an answer about the bread tax.'}
+};
+function pie(n){
+  let s='<svg class="pic" style="max-width:220px" viewBox="-110 -110 220 220" role="img" aria-label="Power split into '+n+' groups">';
+  if(n===1)s+=`<circle r="100" fill="${PIECOL[0]}"/><text y="8" text-anchor="middle" font-family="Outfit,sans-serif" font-weight="600" font-size="26" fill="#fff">1</text>`;
+  else for(let i=0;i<n;i++){const a0=i/n*2*Math.PI-Math.PI/2,a1=(i+1)/n*2*Math.PI-Math.PI/2,am=(a0+a1)/2,p=a=>(100*Math.cos(a)).toFixed(1)+' '+(100*Math.sin(a)).toFixed(1);
+    s+=`<path d="M0 0L${p(a0)}A100 100 0 ${1/n>.5?1:0} 1 ${p(a1)}Z" fill="${PIECOL[i]}" stroke="#FEFCF8" stroke-width="3"/><text x="${(58*Math.cos(am)).toFixed(1)}" y="${(58*Math.sin(am)+8).toFixed(1)}" text-anchor="middle" font-family="Outfit,sans-serif" font-weight="600" font-size="24" fill="#fff">${i+1}</text>`;}
+  return s+'</svg>';
+}
+const level=v=>v>=60?['High','var(--jud)']:v>=35?['Medium','var(--gold)']:['Low','var(--bad)'];
+function part2(){
+  let n=1;const seen=new Set([1]);
+  panel.innerHTML='';
+  panel.append(el('h2',null,'Part 2: Split the Power'),
+    el('p',null,'The people win. Now they have to build a new government. How many groups should share the power? Try different numbers and watch the two bars and the faces.'));
+  const seg=el('div','seg');seg.setAttribute('role','group');seg.setAttribute('aria-label','Number of groups');
+  for(let i=1;i<=6;i++){const b=el('button');b.type='button';b.textContent=i;b.onclick=()=>{n=i;seen.add(i);draw()};seg.append(b)}
+  const say=el('p','story'),gate=el('p','hint'),qs=el('div','block');qs.style.gap='14px';qs.hidden=true;
+  panel.append(gate,qs);
+  const next=goBtn('Meet the Three Branches',()=>go(2));next.hidden=true;
+  let built=false;
+  function draw(){
+    const d=SPLIT[n],a=level(d.safe),b=level(d.done);
+    [...seg.children].forEach((x,i)=>{x.className=(i+1===n?'on ':'')+(seen.has(i+1)?'seen':'');x.setAttribute('aria-pressed',i+1===n)});
+    const rest=el('div','block');rest.style.gap='12px';
+    board.innerHTML='';board.append(el('p','q','How many groups share the power? Tap a number.'),seg,rest);
+    rest.innerHTML=pie(n)+
+      `<div class="meter"><span>Safe from a takeover</span><b>${a[0]}</b><div class="track"><div class="fillb" style="width:${d.safe}%;background:${a[1]}"></div></div></div>
+       <div class="meter"><span>Gets things done</span><b>${b[0]}</b><div class="track"><div class="fillb" style="width:${d.done}%;background:${b[1]}"></div></div></div>
+       ${moodRow(d.mood)}
+       <ul class="groups">${d.groups.map((g,i)=>`<li><i class="sw" style="background:${PIECOL[i]}"></i><span><b>Group ${i+1}:</b> ${g}</span></li>`).join('')}</ul>`;
+    say.innerHTML=`<b>${n} ${n===1?'group':'groups'}.</b> ${d.say.replace(/^[A-Z][a-z]+ (ruler|groups)\. /,'')}`;rest.querySelector('svg').after(say);
+    const ready=seen.size>=4&&seen.has(2)&&seen.has(3);
+    gate.textContent=ready?'':'Try at least four different numbers, including 2 and 3.';gate.hidden=ready;
+    if(ready&&!built){built=true;qs.hidden=false;
+      const q2=el('div');q2.hidden=true;
+      mc(qs,'The people who wrote the Constitution chose three branches. Why not two?',[
+        {t:'Two branches would cost too much money.',fb:'Cost was not what you saw change. Click 2 again and read what goes wrong.'},
+        {t:'Two can end in a tie, and one branch would still hold two of the three jobs.',ok:1,fb:'With three, each job has its own branch, and two branches can always stop one.'},
+        {t:'Two branches would decide things too fast.',fb:'Look at the Gets Things Done bar for 2. It is not fast.'}
+      ],()=>{q2.hidden=false});
+      mc(q2,'Why not six?',[
+        {t:'Six groups could take over too easily.',fb:'Look at the Safe From a Takeover bar for 6. It is high.'},
+        {t:'With too many groups, it is too hard to decide anything.',ok:1,fb:'Three is the smallest number that keeps power apart and still gets things done. This is a simple model, and real governments are messier, but the idea holds: three jobs, three branches.'},
+        {t:'There are only two jobs to share.',fb:'Count the jobs the king held in Part 1.'}
+      ],()=>{next.hidden=false});
+      qs.append(q2,next);}
+  }
+  draw();
+}
+
+/* ---------- branch map ---------- */
+const COMPACT={pos:{L:[142,8],E:[8,128],J:[276,128]},h:210,
+  arrows:{'E-L':[50,128,140,52],'L-E':[160,82,110,126],'J-L':[390,128,300,52],'L-J':[280,82,330,126],'E-J':[164,150,276,150],'J-E':[276,180,164,180]}};
+function mapScene(note){
+  const small=matchMedia('(max-width:899px)').matches,AR=small?COMPACT.arrows:ARROWS,H=small?COMPACT.h:322;
+  board.className='board mapmode';
+  let s=`<svg class="pic" id="map" viewBox="0 0 440 ${H}" role="group" aria-label="The three branches"><defs>`+['L','E','J'].map(k=>`<marker id="m${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0L10 5L0 10z"/></marker>`).join('')+'</defs>';
+  for(const k in AR){const [a,b,c,d]=AR[k];s+=`<path class="arrow" id="a-${k}" data-c="${k[0]}" pathLength="1" marker-end="url(#m${k[0]})" d="M${a} ${b}L${c} ${d}"/>`}
+  for(const k in BR){const b=BR[k],[x,y]=small?COMPACT.pos[k]:[b.x,b.y];
+    s+=`<g class="node" data-b="${k}" id="n-${k}" tabindex="0" role="button" aria-label="${b.name} Branch, ${b.who}">
+      <rect class="halo" x="${x-6}" y="${y-6}" width="168" height="86" rx="14"/>
+      <rect class="box" x="${x}" y="${y}" width="156" height="74" rx="10"/>
+      <path class="ico" transform="translate(${x+10} ${y+8})" d="${ICON[k]}"/>
+      <text class="nm" x="${x+46}" y="${y+25}">${b.name}</text>
+      <text class="sub" x="${x+46}" y="${y+41}">${b.who}</text>
+      <text class="jb" x="${x+12}" y="${y+62}">Job: ${b.job}</text></g>`}
+  board.innerHTML=s+'</svg><p class="status" id="status" hidden></p>'+(note?`<p class="cap">${note}</p>`:'')+'<div class="found"><h3 style="font-family:var(--sans)">Checks on the Map</h3><ul id="found"></ul></div>';
+  board.querySelectorAll('.node').forEach(n=>{const f=()=>{if(onNode)onNode(n.dataset.b)};
+    n.addEventListener('click',f);n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}})});
+  drawFound();
+}
+function setStatus(t){const e=$('#status');if(e){e.textContent=t;e.hidden=!t}}
+function drawFound(){
+  document.querySelectorAll('.arrow').forEach(a=>a.classList.toggle('on',S.arrows.includes(a.id.slice(2))));
+  const ul=$('#found');if(!ul)return;
+  ul.innerHTML=S.found.length?S.found.map(f=>`<li><i class="dot ${f.from}"></i><span><b>${BR[f.from].name}</b> limits <b>${f.to.map(t=>BR[t].name).join(' and ')}</b>: ${f.t}</span></li>`).join(''):'<li class="none">None yet.</li>';
+}
+function allChecks(){S.arrows=Object.keys(ARROWS);S.found=CARDS.filter(c=>c.k==='check').map(c=>({from:c.b,to:c.to,t:c.t}))}
+function nodes(fn){['L','E','J'].forEach(k=>{const n=$('#n-'+k);if(!n)return;n.classList.remove('acting','pick');fn&&fn(k,n)})}
+function shake(k){const n=$('#n-'+k);if(!n)return;n.classList.remove('shake');void n.getBBox();n.classList.add('shake')}
+function flash(key){const a=$('#a-'+key);if(!a)return;a.classList.add('on','flash');setTimeout(()=>a.classList.remove('flash'),1400)}
+const brBtns=(keys,fn)=>{const row=el('div','opts row');keys.forEach(k=>{const b=el('button','opt');b.type='button';b.dataset.k=k;b.textContent=BR[k].name;b.onclick=()=>fn(k,b);row.append(b)});return row};
+function binsEl(placed,asButtons){
+  const w=el('div','bins'+(asButtons?'':' static'));
+  ['L','E','J'].forEach(k=>{const bin=el('div','bin'),mine=placed.filter(c=>c.b===k);bin.dataset.b=k;
+    bin.append(el('h3',null,asButtons?`${BR[k].name} (${BR[k].who})`:`${BR[k].name}: ${mine.length}`));
+    mine.forEach(c=>{const p=el(asButtons?'button':'div','pc');if(asButtons)p.type='button';p.dataset.id=c.id;p.textContent=c.t;bin.append(p)});
+    w.append(bin)});
+  return w;
+}
+
+/* ---------- Part 3: Sort the Powers ---------- */
+function part3(){
+  S.arrows=[];S.found=[];
+  mapScene('Tap a branch here, or use the buttons, to sort each card.');
+  const deck=shuffle(CARDS);let i=0,score=0,first=true;const placed=[];
+  function draw(last){
+    panel.innerHTML='';
+    panel.append(el('h2',null,'Part 3: Sort the Powers'));
+    if(i>=deck.length){
+      S.pts.sort=Math.max(S.pts.sort,score);save();hud();
+      panel.append(el('p','fb good',`All 18 powers sorted. You got ${score} on the first try.`),
+        el('p',null,'So far, each branch is doing its own jobs. That is called separation of powers. Next, find the powers that let one branch limit another.'),
+        binsEl(placed),goBtn('Find the Checks',()=>go(3)));
+      nodes();onNode=null;setStatus('All 18 sorted');return;
+    }
+    const c=deck[i];setStatus(`Card ${i+1} of 18`);
+    panel.append(el('p','count',`Card ${i+1} of 18. These are the powers from the Power Sort. Which branch holds each one?`),
+      el('div','bigcard',c.t));
+    const fb=el('p','fb');fb.hidden=true;
+    const row=brBtns(['L','E','J'],pick);
+    panel.append(row,fb);
+    if(last)panel.append(el('p','hint',`Last card: ${last.t}. ${BR[last.b].name}. ${last.x}`));
+    panel.append(binsEl(placed));
+    function pick(k){
+      if(k===c.b){if(first)score++;placed.push(c);i++;first=true;draw(c)}
+      else{first=false;shake(k);fb.hidden=false;fb.className='fb bad';fb.textContent=`Not quite. The ${BR[k].name} Branch does not hold this power. Try another branch.`;
+        const b=row.querySelector(`[data-k="${k}"]`);b.disabled=true;b.classList.add('wrong')}
+    }
+    nodes((k,n)=>n.classList.add('pick'));onNode=pick;
+  }
+  draw();
+}
+
+/* ---------- Part 4: Find the Checks ---------- */
+function part4(){
+  S.arrows=[];S.found=[];
+  mapScene('Each arrow starts at the branch doing the limiting.');
+  let score=0,nfound=0;
+  panel.innerHTML='';
+  const ask=el('div','inl'),tabs=el('div','tabs');
+  const bins=binsEl(CARDS,true);bins.classList.add('tabbed');bins.dataset.tab='L';
+  ['L','E','J'].forEach(k=>{const b=el('button',k==='L'?'on':'');b.type='button';b.dataset.k=k;b.textContent=BR[k].name;
+    b.onclick=()=>{bins.dataset.tab=k;[...tabs.children].forEach(x=>x.classList.toggle('on',x===b))};tabs.append(b)});
+  panel.append(el('h2',null,'Part 4: Find the Checks'),
+    el('p',null,'A <b>check</b> is a power that lets one branch limit another branch. Eight of these powers are checks. Tap one you think is a check.'),tabs,bins);
+  const tally=()=>setStatus(`Checks found: ${nfound} of ${NCHECK}`);tally();
+  const cards=()=>bins.querySelectorAll('.pc');
+  cards().forEach(p=>p.onclick=()=>tap(CARDS.find(c=>c.id===p.dataset.id),p));
+  function msg(p,cls,t){ask.innerHTML='';ask.append(el('p','fb '+cls,t));p.after(ask)}
+  function tap(c,p){
+    onNode=null;nodes();
+    if(c.k==='job'){p.disabled=true;p.classList.add('not');msg(p,'bad',`Not a check. This is the ${BR[c.b].name} Branch doing its own job.`);return}
+    if(c.k==='soft'){p.disabled=true;p.classList.add('not');msg(p,'mid',`Good thinking, but not one of the eight. This can get in another branch’s way, but it is mostly the ${BR[c.b].name} Branch’s own job. Look for a power that directly stops another branch.`);return}
+    const others=['L','E','J'].filter(k=>k!==c.b);let first=true;
+    ask.innerHTML='';ask.append(el('p','fb good','Yes, that is a check. Which branch does it limit?'));
+    const row=brBtns(others,target);ask.append(row);p.after(ask);
+    cards().forEach(x=>x.disabled=true);
+    nodes((k,n)=>{if(k===c.b)n.classList.add('acting');else n.classList.add('pick')});
+    onNode=k=>{if(k!==c.b)target(k)};
+    function target(k){
+      if(c.to.includes(k)){
+        if(first)score++;nfound++;onNode=null;nodes();
+        c.to.forEach(t=>{const key=c.b+'-'+t;if(!S.arrows.includes(key))S.arrows.push(key)});
+        S.found.push({from:c.b,to:c.to,t:c.t});drawFound();c.to.forEach(t=>flash(c.b+'-'+t));
+        p.classList.add('is');p.innerHTML=`${c.t}<small>Limits ${c.to.map(t=>BR[t].name).join(' and ')}</small>`;
+        cards().forEach(x=>{x.disabled=x.classList.contains('is')||x.classList.contains('not')});
+        tally();msg(p,'good','That is a check. '+c.w);
+        if(nfound===NCHECK)finish();
+      }else{first=false;shake(k);const b=row.querySelector(`[data-k="${k}"]`);b.disabled=true;b.classList.add('wrong')}
+    }
+  }
+  function finish(){
+    S.pts.chk=Math.max(S.pts.chk,score);save();hud();
+    cards().forEach(x=>x.disabled=true);
+    const end=el('div','lockbox');end.append(el('p',null,'<b>All eight found.</b> Look at the map: every branch has an arrow pointing at it. No branch is left unchecked.'),goBtn('Trace a Power',()=>go(4)));
+    bins.after(end);end.scrollIntoView({block:'nearest',behavior:'smooth'});
+  }
+}
+
+/* ---------- Part 5: Trace a Power ---------- */
+const TRACES=[
+ {name:'Making a Law',stops:['Congress','President','Congress','Courts'],steps:[
+   {actor:'L',story:'Congress writes and passes a bill: <b>no one under 16 may own a phone.</b> Congress is using its own power to make laws.'},
+   {actor:'E',arrow:'E-L',story:'The bill lands on the President’s desk. The President thinks it is a bad idea.',q:'How can the President limit Congress here?',
+    opts:[{t:'Declare the bill unconstitutional',fb:'That power belongs to the courts.'},{t:'Veto the bill',ok:1,fb:'The veto sends the bill back to Congress.'},{t:'Impeach the members of Congress',fb:'Impeachment belongs to Congress, not the President.'}]},
+   {actor:'L',arrow:'L-E',story:'The bill is back in Congress. Most members still want it.',q:'How can Congress answer the veto?',
+    opts:[{t:'Override the veto with a two-thirds vote',ok:1,fb:'With two thirds of the House and Senate, the bill becomes a law without the President.'},{t:'Choose new judges',fb:'The President chooses judges. Think about what Congress can do to a veto.'},{t:'Declare war',fb:'That is a real power of Congress, but it does not answer a veto.'}]},
+   {actor:'J',arrow:'J-L',story:'Now it is a law. A 15-year-old sues. She says the law breaks the Constitution.',q:'Who decides, and how could the law be stopped?',
+    opts:[{t:'The President pardons her',fb:'A pardon forgives a crime. It does not decide whether a law is allowed.'},{t:'The Senate votes on it again',fb:'Congress already passed it. Which branch judges laws?'},{t:'The courts decide whether the law follows the Constitution',ok:1,fb:'If the courts say it does not, the law is struck down.'}]}
+  ],end:'One power, making a law, could be stopped in three different places by two different branches.'},
+ {name:'Choosing a Judge',stops:['President','Senate','Congress'],steps:[
+   {actor:'E',story:'A seat on the Supreme Court opens. <b>The President chooses a new justice.</b> The President is using a power that shapes the courts.'},
+   {actor:'L',arrow:'L-E',story:'The President’s choice is announced.',q:'How can another branch limit this power?',
+    opts:[{t:'The courts veto the choice',fb:'Only the President has a veto, and it works on bills.'},{t:'The Senate votes to approve or reject the choice',ok:1,fb:'If the Senate says no, the President has to pick someone else.'},{t:'The House overrides the choice',fb:'An override answers a veto. Think about who approves judges.'}]},
+   {actor:'L',arrow:'L-J',story:'The justice joins the Court. Justices serve for life. Years later, the justice is caught taking bribes.',q:'What can be done?',
+    opts:[{t:'The President fires the justice',fb:'The President can choose a justice but cannot fire one.'},{t:'Voters vote the justice out',fb:'Justices are not elected.'},{t:'Congress impeaches and removes the justice',ok:1,fb:'The House accuses and the Senate holds the trial.'}]}
+  ],end:'Even a job for life has a limit. The power to choose a judge and the power to keep a judge are both checked.'}
+];
+function part5(){
+  allChecks();mapScene('Watch the map. The glowing branch is the one acting.');
+  const doneT=new Set();let score=0;
+  function menu(){
+    nodes();panel.innerHTML='';
+    panel.append(el('h2',null,'Part 5: Trace a Power'),
+      el('p',null,'Follow one power from start to finish. At each stop, decide how another branch could limit it.'));
+    const row=el('div','opts row');
+    TRACES.forEach((t,i)=>{const b=el('button','opt');b.type='button';b.textContent=t.name+(doneT.has(i)?' (Done)':'');b.onclick=()=>run(i,0);row.append(b)});
+    panel.append(row);
+    if(doneT.size)panel.append(goBtn('Define It',()=>go(5)));
+  }
+  function run(ti,si){
+    const t=TRACES[ti],s=t.steps[si];
+    nodes((k,n)=>{if(k===s.actor)n.classList.add('acting')});
+    panel.innerHTML='';
+    panel.append(el('h2',null,'Trace: '+t.name));
+    const tr=el('ol','track2');t.stops.forEach((x,i)=>tr.append(el('li',i<si?'done':i===si?'now':'',x)));panel.append(tr);
+    panel.append(el('p','story',s.story));
+    const last=si===t.steps.length-1;
+    const next=goBtn(last?'Finish':'Next Stop',()=>{
+      if(!last)return run(ti,si+1);
+      if(!doneT.has(ti)){doneT.add(ti);if(ti===0||doneT.size===1){S.pts.tr=Math.max(S.pts.tr,Math.min(3,score));save();hud()}}
+      nodes();panel.innerHTML='';panel.append(el('h2',null,'Trace: '+t.name),el('p','fb good',t.end),goBtn('Trace Another Power',menu,'alt'),goBtn('Define It',()=>go(5)));
+    });
+    if(s.q){next.hidden=true;mc(panel,s.q,shuffle(s.opts),first=>{if(first)score++;flash(s.arrow);next.hidden=false})}
+    panel.append(next);
+  }
+  menu();
+}
+
+/* ---------- Part 6: Define It ---------- */
+const DEF=[
+ {pre:'Checks and balances is a system where each ',ans:'branch',opts:['state','branch','president']},
+ {pre:' of government can ',ans:'limit',opts:['ignore','limit','copy']},
+ {pre:' the power of the other ',ans:'two',opts:['two','five','voters']},
+ {pre:', so that no branch becomes ',ans:'too powerful',opts:['too slow','too powerful','too small']}
+];
+const NB=[
+ 'Open your notebook to a new page. Write the heading at the top.',
+ 'Copy the definition under the heading.',
+ 'Draw three boxes in a triangle. Label each box with the branch and its job.',
+ 'Draw two arrows between the President and Congress. Label each arrow with its check.',
+ 'Draw two arrows between the Courts and Congress. Label each arrow.',
+ 'Draw two arrows between the President and the Courts. Label each arrow.',
+ 'Under your drawing, finish the last sentence in your own words.'
+];
+const NBT='font-family="Outfit,sans-serif" font-size="16" fill="#1A1A1A"';
+const nbBox=(x,y,a,b)=>`<rect x="${x}" y="${y}" width="110" height="44" rx="6" fill="#fff" stroke="#1B2D45" stroke-width="2"/><text x="${x+55}" y="${y+19}" text-anchor="middle" font-weight="600" ${NBT}>${a}</text><text x="${x+55}" y="${y+36}" text-anchor="middle" font-family="Outfit,sans-serif" font-size="14" fill="#1A1A1A">${b}</text>`;
+const nbArr=(c,col,d)=>`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.5" marker-end="url(#n${c})"/>`;
+function part6(){
+  allChecks();mapScene('Use the map. Every arrow is one branch limiting another.');nodes();
+  let i=0;
+  function build(){
+    panel.innerHTML='';
+    panel.append(el('h2',null,'Part 6: Define It'),el('p',null,'Build the definition one blank at a time. Use the map to help.'));
+    const f=el('p','frame');
+    DEF.forEach((d,j)=>{f.append(d.pre);const b=el('span','blank'+(j<i?' lock':j===i?' cur':''));b.textContent=j<i?d.ans:' ';f.append(b)});f.append('.');
+    panel.append(f);
+    if(i<DEF.length){
+      panel.append(el('p','q',`Blank ${i+1} of 4. Which words fit the highlighted blank?`));
+      const row=el('div','opts row'),fb=el('p','fb bad','Not quite. Look at the map and try again.');fb.hidden=true;
+      DEF[i].opts.forEach(w=>{const b=el('button','opt');b.type='button';b.textContent=w;
+        b.onclick=()=>{if(w===DEF[i].ans){i++;build()}else{b.disabled=true;b.classList.add('wrong');fb.hidden=false}};row.append(b)});
+      panel.append(row,fb);
+    }else panel.append(el('p','fb good','That is the definition. Now put it in your notebook with a drawing.'),goBtn('Start My Notebook Page',()=>notebook(0)));
+  }
+  function notebook(step){
+    board.className='board';$('.stage').classList.add('flip');
+    board.innerHTML=`<h3 style="font-family:var(--sans)">Your Page Should Look Like This</h3>
+    <div class="note">
+      <h3 data-s="0">Checks and Balances</h3>
+      <p data-s="1">A system where each branch of government can limit the power of the other two, so that no branch becomes too powerful.</p>
+      <svg viewBox="0 0 440 290" role="img" aria-label="Model drawing of the three branches and their checks">
+        <defs>${[['L','#2A5A9A'],['E','#B4521F'],['J','#3F6B3A']].map(([k,c])=>`<marker id="n${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`).join('')}</defs>
+        <g data-s="2">${nbBox(165,10,'Congress','makes laws')}${nbBox(10,230,'President','enforces laws')}${nbBox(320,230,'Courts','judges laws')}</g>
+        <g data-s="3">${nbArr('E','#B4521F','M50 230L180 56')}<text x="94" y="138" text-anchor="end" ${NBT}>veto</text>
+          ${nbArr('L','#2A5A9A','M212 56L82 228')}<text x="180" y="124" ${NBT}>override,</text><text x="170" y="143" ${NBT}>impeach</text></g>
+        <g data-s="4">${nbArr('J','#3F6B3A','M390 230L260 56')}<text x="346" y="130" ${NBT}>strikes</text><text x="346" y="149" ${NBT}>down laws</text>
+          ${nbArr('L','#2A5A9A','M228 56L358 228')}<text x="322" y="200" text-anchor="end" ${NBT}>impeach</text></g>
+        <g data-s="5">${nbArr('E','#B4521F','M120 244L318 244')}<text x="220" y="238" text-anchor="middle" ${NBT}>picks judges</text>
+          ${nbArr('J','#3F6B3A','M320 262L122 262')}<text x="220" y="280" text-anchor="middle" ${NBT}>stops actions</text></g>
+      </svg>
+      <p data-s="6">Checks and balances matter because...</p>
+    </div>`;
+    board.querySelectorAll('[data-s]').forEach(e=>{e.style.display=+e.dataset.s<=step?'':'none'});
+    panel.innerHTML='';
+    panel.append(el('h2',null,'Part 6: Notebook Page'),el('p','count',`Step ${step+1} of ${NB.length}. Do each step in your notebook. The model page builds as you go.`),el('p','todo',NB[step]));
+    const row=el('div','rowb');
+    if(step>0)row.append(goBtn('Back',()=>notebook(step-1),'alt'));
+    if(step<NB.length-1)row.append(goBtn('I Did This Step',()=>notebook(step+1)));
+    else row.append(goBtn('I Finished My Page',finish));
+    panel.append(row);
+  }
+  function finish(){
+    panel.innerHTML='';
+    panel.append(el('h2',null,'Page Complete'),el('p','fb good','Show Mr. B your notebook page.'));
+    const box=el('div','lockbox');
+    if(unlocked())box.append(el('p',null,`<b>Real Cases unlocked.</b> You earned ${total()} points. Try the checks on real events from the news.`),goBtn('Open Real Cases',()=>go(6)));
+    else box.append(el('p',null,`<b>Real Cases are locked.</b> You have ${total()} points and need ${UNLOCK}. Points come from first-try answers. Replay the sort to earn more.`),goBtn('Replay Sort the Powers',()=>go(2),'alt'));
+    panel.append(box);
+  }
+  build();
+}
+
+/* ---------- Part 7: Real Cases ---------- */
+const CASES=[
+ {y:'2022',from:'L',to:'E',text:'President Biden chose Judge Ketanji Brown Jackson for the Supreme Court. The Senate voted 53 to 47 to approve her.',
+  win:'The Senate used its power to approve the President’s choices for judges. A check does not always end in no. The Senate checked, then said yes.'},
+ {y:'2021',from:'L',to:'E',text:'President Trump vetoed a large military spending bill. More than two thirds of the House and the Senate then voted to pass it anyway.',
+  win:'Congress overrode the veto. The bill became a law without the President’s signature.'},
+ {y:'2023',from:'E',to:'L',text:'Congress voted to cancel a student loan plan. President Biden refused to sign that bill and sent it back.',
+  win:'The President used the veto. Congress did not have a two-thirds vote to override, so the veto held.'},
+ {y:'2026',from:'J',to:'E',text:'President Trump put tariffs, which are taxes on goods from other countries, on most of the world. He used an emergency law to do it. Businesses sued, and the Supreme Court ruled 6 to 3 against the tariffs.',
+  win:'The Court said the emergency law did not give the President that power. Setting tariffs needs clear permission from Congress.'},
+ {y:'2023',from:'J',to:'E',text:'President Biden planned to cancel billions of dollars in student loans. Six states sued, and the Supreme Court ruled 6 to 3 against the plan.',
+  win:'The Court said the President could not do this without clear permission from Congress.'},
+ {y:'2026',from:'L',to:'E',text:'President Trump vetoed two bills that Congress had passed easily. One would help finish a clean water pipeline in Colorado. The House voted to override, but did not reach two thirds.',
+  win:'Congress tried to use the override and fell short, so the vetoes held. Checks have rules too. An override needs two thirds, not just more than half.'}
+];
+function part7(){
+  S.arrows=[];S.found=[];mapScene('Arrows appear as you solve each case.');
+  let i=0,right=0;
+  function draw(){
+    nodes();panel.innerHTML='';
+    panel.append(el('h2',null,'Real Cases'));
+    if(i>=CASES.length){allChecks();drawFound();
+      panel.append(el('p','fb good',`You solved all six real cases, ${right} on the first try.`),
+        el('p',null,'These cases come from presidents of both parties. The same checks apply no matter who holds the office. Show Mr. B this screen.'));return}
+    const c=CASES[i];let first=true;
+    panel.append(el('p','count',`Case ${i+1} of ${CASES.length}. These really happened. Your job is to name who checked whom, not who was right.`),
+      el('div','story',`<span class="year">${c.y}</span> ${c.text}`));
+    const s1=el('div','block'),s2=el('div','block');s2.hidden=true;
+    s1.append(el('p','q','Step 1. Which branch used a check?'));
+    const r1=brBtns(['L','E','J'],(k,b)=>{
+      if(k===c.from){r1.querySelectorAll('button').forEach(x=>x.disabled=true);b.classList.add('right');$('#n-'+k).classList.add('acting');s2.hidden=false}
+      else{first=false;b.disabled=true;b.classList.add('wrong');shake(k)}});
+    s1.append(r1);
+    s2.append(el('p','q','Step 2. Which branch got checked?'));
+    const r2=brBtns(['L','E','J'].filter(k=>k!==c.from),(k,b)=>{
+      if(k===c.to){r2.querySelectorAll('button').forEach(x=>x.disabled=true);b.classList.add('right');if(first)right++;
+        const key=c.from+'-'+c.to;if(!S.arrows.includes(key))S.arrows.push(key);
+        S.found.push({from:c.from,to:[c.to],t:c.y+' case'});drawFound();flash(key);
+        s2.append(el('p','fb good',c.win),goBtn(i<CASES.length-1?'Next Case':'Finish',()=>{i++;draw()}))}
+      else{first=false;b.disabled=true;b.classList.add('wrong');shake(k)}});
+    s2.append(r2);panel.append(s1,s2);
+  }
+  draw();
+}
+
+const PARTS=[part1,part2,part3,part4,part5,part6,part7];
+go(0);booted=true;
+{const r=$('#reset');let armed=false;r.onclick=()=>{
+  if(!armed){armed=true;r.textContent='Tap Again to Erase Points';setTimeout(()=>{armed=false;r.textContent='Start Over'},4000);return}
+  armed=false;r.textContent='Start Over';S.max=0;S.pts={sort:0,chk:0,tr:0};try{localStorage.removeItem('cbsim2')}catch(e){}go(0)}}
+</script>
+</body>
+</html>
