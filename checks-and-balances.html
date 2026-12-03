@@ -508,7 +508,7 @@ function part3(){
     }
     const c=deck[i];setStatus(`Card ${i+1} of 18`);
     panel.append(el('p','count',`Card ${i+1} of 18. These are the powers from the Power Sort. Which branch holds each one?`),
-      el('div','bigcard',c.t));
+      el('div','bigcard',`<span>${c.t}</span>`));
     const fb=el('p','fb');fb.hidden=true;
     const row=brBtns(['L','E','J'],pick);
     panel.append(row,fb);
