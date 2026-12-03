@@ -655,6 +655,8 @@ function part6(){
       DEF[i].opts.forEach(w=>{const b=el('button','opt');b.type='button';b.textContent=w;
         b.onclick=()=>{if(w===DEF[i].ans){i++;build()}else{b.disabled=true;b.classList.add('wrong');fb.hidden=false}};row.append(b)});
       panel.append(row,fb);
+      /* A class that already built the definition together on the board skips the blanks. */
+      panel.append(goBtn('We Built It Together: Go to My Notebook Page',()=>{i=DEF.length;notebook(0)},'alt'));
     }else panel.append(el('p','fb good','That is the definition. Now put it in your notebook with a drawing.'),goBtn('Start My Notebook Page',()=>notebook(0)));
   }
   function notebook(step){
