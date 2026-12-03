@@ -292,7 +292,7 @@ function hud(){
   $('#goal').textContent=unlocked()?'Real Cases unlocked.':`Real Cases unlock at ${UNLOCK}.`;
   const ol=$('#steps');ol.innerHTML='';
   STEPS.forEach((t,i)=>{const li=el('li'),b=el('button',i===S.part?'now':i<S.part||i<S.max?'done':'',`<i>${i+1}</i><span>${t}</span>`);b.type='button';
-    b.disabled=i>S.max||(i===6&&!unlocked());if(i===S.part)b.setAttribute('aria-current','step');
+    b.disabled=(i>S.max&&!(i===4&&S.max>=3))||(i===6&&!unlocked());if(i===S.part)b.setAttribute('aria-current','step');
     b.onclick=()=>go(i);li.append(b);ol.append(li)});
 }
 function go(n){board.className='board';$('.stage').classList.remove('flip');S.part=n;if(n>S.max)S.max=n;save();onNode=null;PARTS[n]();hud();if(booted)$('#steps').scrollIntoView({block:'start'})}
@@ -443,7 +443,7 @@ function part2(){
         {t:'Six groups could take over too easily.',fb:'Look at the Safe From a Takeover bar for 6. It is high.'},
         {t:'With too many groups, it is too hard to decide anything.',ok:1,fb:'Three is the smallest number that keeps power apart and still gets things done. This is a simple model, and real governments are messier, but the idea holds: three jobs, three branches.'},
         {t:'There are only two jobs to share.',fb:'Count the jobs the king held in Part 1.'}
-      ],()=>{stopBox(qs,2,'Write what goes wrong with 2 groups. Then write what goes wrong with 6 groups.',next)});
+      ],()=>{stopBox(qs,2,'Write what goes wrong with 2 groups. Then write why 3 works better than 2 or 6.',next)});
       qs.append(q2);}
   }
   draw();
@@ -555,7 +555,7 @@ function part4(){
         if(first)score++;nfound++;onNode=null;nodes();
         c.to.forEach(t=>{const key=c.b+'-'+t;if(!S.arrows.includes(key))S.arrows.push(key)});
         S.found.push({from:c.b,to:c.to,t:c.t});drawFound();c.to.forEach(t=>flash(c.b+'-'+t));
-        p.classList.add('is');p.innerHTML=`${c.t}<small>Limits ${c.to.map(t=>BR[t].name).join(' and ')}</small>`;
+        p.classList.add('is');p.innerHTML=`${c.t}<small>Limits ${c.to.map(t=>`${BR[t].name} (${BR[t].who})`).join(' and ')}</small>`;
         cards().forEach(x=>{x.disabled=x.classList.contains('is')||x.classList.contains('not')});
         tally();msg(p,'good','That is a check. '+c.w);
         if(nfound===NCHECK)finish();
@@ -629,7 +629,7 @@ const DEF=[
  {pre:', so that no branch becomes ',ans:'too powerful',opts:['too slow','too powerful','too small']}
 ];
 const NB=[
- 'Open your notebook to a new page. Write the heading at the top.',
+ 'Open your notebook to the page next to your half-sheet. Write the heading at the top.',
  'Copy the definition under the heading.',
  'Draw three boxes in a triangle. Label each box with the branch and its job.',
  'Draw two arrows between the President and Congress. Label each arrow with its check.',
